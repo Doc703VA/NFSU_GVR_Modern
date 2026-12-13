@@ -1,0 +1,7 @@
+[Desktop Entry]
+Type=Application
+Name=Install NFS Underground GVR (SteamOS)
+Comment=One-run SteamOS install (Desktop Mode)
+Icon=system-software-install
+Exec=bash -c 'cd "$(dirname "$1")" && exec konsole --hold -e bash ./Install-SteamOS.sh' _ %k
+Terminal=false

@@ -1,0 +1,11 @@
+# game discs and anything made by the installers - never commit these
+*.iso
+*.ISO
+Disc1/
+Disc2/
+NFSU_GVR_Portable/
+_download/
+install-log.txt
+diagnose-log.txt
+__pycache__/
+*.zip
