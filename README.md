@@ -1,7 +1,7 @@
-# NFS Underground GlobalVR – Modern add-on (Windows 11 + SteamOS / Proton + widescreen)
+# NFS Underground GlobalVR – Windows 11 & SteamOS add-on (one-run install + widescreen)
 
 A one-click installer for the **Global VR arcade version of Need for Speed Underground** on
-modern PCs and handhelds (tested on Windows 11 and a ROG Ally X running SteamOS).
+Windows 11 PCs and SteamOS handhelds (tested on Windows 11 and a ROG Ally X).
 
 **This is an add-on to [NFSU_GVR by iGThomas](https://github.com/iGThomas/NFSU_GVR).**
 All of the hard work of making the arcade game run outside its cabinet is his. This add-on

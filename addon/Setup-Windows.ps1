@@ -1,5 +1,5 @@
 <#
-  One-run Windows 10/11 setup for NFS Underground GlobalVR (Modern add-on).
+  One-run Windows 10/11 setup for NFS Underground GlobalVR (add-on to iGThomas's NFSU_GVR).
 
   1. finds the two disc images (in this folder or Downloads, recognised by their volume label);
      if they are missing, opens the archive.org page and waits for the user's downloads
