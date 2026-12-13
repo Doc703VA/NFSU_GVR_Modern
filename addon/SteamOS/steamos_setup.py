@@ -2,7 +2,8 @@
 """
 One-run SteamOS installer for NFS Underground GlobalVR (ROG Ally X / Steam Deck / any SteamOS).
 
-  1. finds the two disc images (any *.iso next to Install-SteamOS.sh, recognised by volume label)
+  1. finds the two disc images (next to Install-SteamOS.sh or in Downloads, by volume label; if
+     missing it opens the archive.org page and waits for the user's downloads)
      and downloads iGThomas's NFSU_GVR_Portable v2.2 from GitHub (checksum-verified): it carries
      the old runtimes; finds Steam, a Proton build and the Steam Linux Runtime on the device
   2. installs the game + ALL runtimes (.NET 1.1 SP1, Visual C++ 7.x, SQLite, DXVK 60fps cap)
@@ -91,17 +92,65 @@ def _volume_id(path):
     except OSError:
         return ""
 
-def find_discs():
+DISC_PAGE = "https://archive.org/details/nfsug_gvr"
+
+def _downloads_dir():
+    try:
+        d = subprocess.run(["xdg-user-dir", "DOWNLOAD"], capture_output=True, text=True).stdout.strip()
+        if d and os.path.isdir(d) and os.path.realpath(d) != os.path.realpath(os.path.expanduser("~")): return d
+    except OSError:
+        pass
+    d = os.path.expanduser("~/Downloads")
+    return d if os.path.isdir(d) else None
+
+def _scan_discs(dirs):
+    """Disc images in dirs, recognised by volume label. A file a browser is still writing is skipped."""
     found = {}
-    for p in sorted(glob.glob(os.path.join(TOP, "*.iso")) + glob.glob(os.path.join(TOP, "*.ISO"))):
-        n = DISC_IDS.get(_volume_id(p))
-        if n and n not in found: found[n] = p; print("    Disc %d: %s" % (n, os.path.basename(p)))
+    for d in dirs:
+        for p in sorted(glob.glob(os.path.join(d, "*.iso")) + glob.glob(os.path.join(d, "*.ISO"))):
+            if os.path.exists(p + ".part"): continue                       # Firefox: still downloading
+            n = DISC_IDS.get(_volume_id(p))
+            if n and n not in found: found[n] = p
     for n, marker in ((1, "data1.hdr"), (2, "data3.cab")):
         d = os.path.join(TOP, "Disc%d" % n)
         if n not in found and os.path.isfile(os.path.join(d, marker)): found[n] = d
+    return found
+
+def find_discs():
+    """Find Disc 1 + 2 here or in Downloads. If missing, open the archive.org page and wait until
+    the user's own downloads have finished (the user downloads them; this only watches)."""
+    dirs = [TOP]; dl = _downloads_dir()
+    if dl and os.path.realpath(dl) != os.path.realpath(TOP): dirs.append(dl)
+    print("    looking in: " + "  and  ".join(dirs), flush=True)
+    found = _scan_discs(dirs)
     if 1 not in found or 2 not in found:
-        die("Both disc images are needed. Download Disc 1 and Disc 2 from archive.org (see README.md)\n"
-            "    and put the two .iso files in:  " + TOP)
+        need = [n for n, k in (("nfsug1_1-disc1.iso", 1), ("nfsug1_1-disc2.iso", 2)) if k not in found]
+        print("\n    The game discs are not here yet. Opening the archive.org page in your browser...\n"
+              "    Download:  %s   (you don't need nfsug-recovery.iso or the big zip)\n"
+              "    Leave them in your Downloads folder - setup continues by itself when they have finished.\n"
+              "    (Ctrl+C stops waiting.)" % "  and  ".join(need), flush=True)
+        try:
+            subprocess.Popen(["xdg-open", DISC_PAGE], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+        except OSError:
+            print("    Could not open a browser - go to " + DISC_PAGE, flush=True)
+        sizes, last, t0 = {}, "", time.time()
+        try:
+            while True:
+                time.sleep(5)
+                found = _scan_discs(dirs)
+                # also require the size to have stopped changing, for browsers that write in place
+                stable = {}
+                for n, p in found.items():
+                    sz = os.path.getsize(p) if os.path.isfile(p) else -1
+                    if sizes.get(n) == (p, sz): stable[n] = p
+                    sizes[n] = (p, sz)
+                if 1 in stable and 2 in stable: found = stable; break
+                msg = "    waiting... Disc 1: %s   Disc 2: %s" % ("found" if 1 in stable else "not yet", "found" if 2 in stable else "not yet")
+                if msg != last: print(msg, flush=True); last = msg
+                if time.time() - t0 > 3 * 3600: die("Gave up waiting after 3 hours. Run this again when both discs have downloaded.")
+        except KeyboardInterrupt:
+            die("Stopped. Run this again when both discs have downloaded.")
+    for n in (1, 2): print("    Disc %d: %s" % (n, found[n]), flush=True)
     return found[1], found[2]
 
 # --------------------------------------------------------------------------- Steam discovery
@@ -292,7 +341,7 @@ def main():
 
     if os.environ.get("XDG_CURRENT_DESKTOP", "").lower() == "gamescope":
         die("Please run this from Desktop Mode (Steam button > Power > Switch to Desktop).")
-    say("Looking for the two disc images in " + TOP)
+    say("Looking for the two disc images")
     disc1, disc2 = find_discs()
 
     root = steam_root()

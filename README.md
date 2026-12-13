@@ -21,15 +21,18 @@ What the add-on adds:
 
 ## What you need
 
-1. **The two game discs** – Disc 1 and Disc 2 from
+1. **The two game discs** – `nfsug1_1-disc1.iso` and `nfsug1_1-disc2.iso` from
    [archive.org/details/nfsug_gvr](https://archive.org/details/nfsug_gvr)
-   (the same source the original project points to). Download both `.iso` files.
+   (the same source the original project points to). You don't need `nfsug-recovery.iso`
+   or the big zip.
 2. An internet connection during setup (about 150 MB is downloaded from GitHub).
 3. **Windows 10/11 64-bit**, or **SteamOS** (Steam Deck / ROG Ally) with
    **Proton Experimental** installed in Steam (Library › Tools).
 
-Put the **two `.iso` files in this folder** (next to this README). Their file names don't
-matter: the installer recognises each disc by its volume label.
+The installer looks for the discs **in this folder and in your Downloads folder**, and
+recognises each one by its volume label, so the file names don't matter. If the discs
+aren't there yet, it opens the archive.org page in your browser. Download the two `.iso`
+files there, and setup carries on by itself once both downloads have finished.
 
 ## Windows 10 / 11
 
@@ -38,11 +41,11 @@ matter: the installer recognises each disc by its volume label.
 3. At the end, answer **Y** to the widescreen question to use your screen's native resolution.
 4. Play with the **NFS Underground GVR** shortcut on your desktop.
 
-You can delete this folder afterwards. To install again later, keep the two `.iso` files.
+You can delete this folder afterwards. Keep the two `.iso` files if you may want to install again.
 
 ## SteamOS (Steam Deck, ROG Ally) – Desktop Mode
 
-1. Copy this folder, with the two `.iso` files in it, somewhere permanent, e.g. `~/Games/NFSU_GVR_Modern`.
+1. Put this folder somewhere permanent, e.g. `~/Games/NFSU_GVR_Modern`.
    **Keep this folder afterwards** – the Steam shortcut starts the game through it.
 2. Double-click **`Install on SteamOS.desktop`**, or open a terminal in this folder and run:
    ```

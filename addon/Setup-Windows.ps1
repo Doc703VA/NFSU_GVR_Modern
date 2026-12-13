@@ -1,7 +1,8 @@
 <#
   One-run Windows 10/11 setup for NFS Underground GlobalVR (Modern add-on).
 
-  1. finds the two disc images (any *.iso in the folder above, recognised by their volume label)
+  1. finds the two disc images (in this folder or Downloads, recognised by their volume label);
+     if they are missing, opens the archive.org page and waits for the user's downloads
   2. downloads iGThomas's NFSU_GVR_Portable release from GitHub (pinned, SHA-256 checked) -
      it carries the installer and the old runtimes (.NET 1.1 SP1, DirectX 9, VC++ 7.x, DXVK)
   3. extracts the ISOs to Disc1\ and Disc2\ (no mounting, no extra tools)
@@ -38,20 +39,61 @@ function Sha256File($p) {
 Add-Type -Path (Join-Path $Here "IsoExtract.cs")
 
 # ---- 1. disc images -------------------------------------------------------------------------
-Step "Looking for the two disc images in $Top"
-$iso1 = $null; $iso2 = $null
-foreach ($f in Get-ChildItem -Path $Top -Filter *.iso -File) {
-    $id = [NfsuIso]::VolumeId($f.FullName)
-    if ($id -eq $Disc1Id) { $iso1 = $f.FullName; Say "  Disc 1: $($f.Name)" }
-    elseif ($id -eq $Disc2Id) { $iso2 = $f.FullName; Say "  Disc 2: $($f.Name)" }
-    else { Say "  (ignoring $($f.Name) - volume label '$id' is not an NFSU GVR disc)" DarkGray }
+# Looked for in this folder and in the Downloads folder, by volume label (file names don't matter).
+# If they are missing, the archive.org page is opened for the user to download them, and setup
+# picks them up by itself as soon as both downloads have finished.
+$DiscPage = "https://archive.org/details/nfsug_gvr"
+function Get-DownloadsDir {
+    try { $d = (New-Object -ComObject Shell.Application).NameSpace('shell:Downloads').Self.Path; if ($d -and (Test-Path $d)) { return $d } } catch {}
+    $d = Join-Path $env:USERPROFILE "Downloads"; if (Test-Path $d) { return $d }; return $null
 }
-$have1 = $iso1 -or (Test-Path (Join-Path $Top "Disc1\data1.hdr"))
-$have2 = $iso2 -or (Test-Path (Join-Path $Top "Disc2\data3.cab"))
-if (-not ($have1 -and $have2)) {
-    Fail ("Both disc images are needed. Download Disc 1 and Disc 2 from archive.org (see README.md) " +
-          "and put the two .iso files in:`r`n    $Top")
+function Test-Finished($p) {     # a browser still writing the file keeps it locked
+    try { $s = [System.IO.File]::Open($p, 'Open', 'Read', 'None'); $s.Close(); return $true } catch { return $false }
 }
+$SearchDirs = @($Top); $dl = Get-DownloadsDir; if ($dl -and $dl -ne $Top) { $SearchDirs += $dl }
+function Find-Discs {
+    $r = @{ 1 = $null; 2 = $null }
+    foreach ($dir in $SearchDirs) {
+        foreach ($f in (Get-ChildItem -Path $dir -Filter *.iso -File -ErrorAction SilentlyContinue)) {
+            if ($f.Length -lt 17 * 2048) { continue }
+            $id = ""; try { $id = [NfsuIso]::VolumeId($f.FullName) } catch {}     # still being written
+            $n = if ($id -eq $Disc1Id) { 1 } elseif ($id -eq $Disc2Id) { 2 } else { 0 }
+            if ($n -and -not $r[$n] -and (Test-Finished $f.FullName)) { $r[$n] = $f.FullName }
+        }
+    }
+    if (-not $r[1] -and (Test-Path (Join-Path $Top "Disc1\data1.hdr"))) { $r[1] = "folder" }
+    if (-not $r[2] -and (Test-Path (Join-Path $Top "Disc2\data3.cab"))) { $r[2] = "folder" }
+    return $r
+}
+
+Step ("Looking for the two disc images in: " + ($SearchDirs -join "  and  "))
+$found = Find-Discs
+if (-not ($found[1] -and $found[2])) {
+    $need = @(); if (-not $found[1]) { $need += "nfsug1_1-disc1.iso" }; if (-not $found[2]) { $need += "nfsug1_1-disc2.iso" }
+    Say ""
+    Say "  The game discs are not here yet. Opening the archive.org page in your browser..." Yellow
+    Say ("  Download: " + ($need -join "  and  ") + "   (you don't need nfsug-recovery.iso or the big zip)") Yellow
+    Say "  Leave them in your Downloads folder - setup continues by itself when they have finished." Yellow
+    Say "  (Press Q to stop waiting.)" DarkGray
+    # through explorer.exe so the browser opens as the normal user, not elevated like this script
+    try { Start-Process -FilePath "explorer.exe" -ArgumentList $DiscPage } catch { Say "  Could not open a browser - go to $DiscPage" Yellow }
+    $t0 = Get-Date; $last = ""
+    while ($true) {
+        Start-Sleep -Seconds 5
+        $found = Find-Discs
+        if ($found[1] -and $found[2]) { break }
+        $msg = "  waiting... Disc 1: " + $(if ($found[1]) { "found" } else { "not yet" }) + "   Disc 2: " + $(if ($found[2]) { "found" } else { "not yet" })
+        if ($msg -ne $last) { Say $msg; $last = $msg }
+        $quit = $false
+        try { if ([Console]::KeyAvailable -and ([Console]::ReadKey($true).Key -eq 'Q')) { $quit = $true } } catch {}
+        if ($quit) { Fail "Stopped. Run Install-Windows.bat again when both discs have downloaded." }
+        if (((Get-Date) - $t0).TotalHours -gt 3) { Fail "Gave up waiting after 3 hours. Run Install-Windows.bat again when both discs have downloaded." }
+    }
+}
+$iso1 = if ($found[1] -ne "folder") { $found[1] } else { $null }
+$iso2 = if ($found[2] -ne "folder") { $found[2] } else { $null }
+Say ("  Disc 1: " + $(if ($iso1) { $iso1 } else { "Disc1 folder" }))
+Say ("  Disc 2: " + $(if ($iso2) { $iso2 } else { "Disc2 folder" }))
 
 # ---- 2. upstream package ----------------------------------------------------------------------
 Step "Getting the NFSU GVR Portable package ($PkgTag, by iGThomas)"
