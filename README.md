@@ -62,6 +62,12 @@ Troubleshooting:
 | Steam's Properties › Target ends in `GvrLaunch.exe`, or the game crashes from Steam | `bash Install-SteamOS.sh --shortcut-only` |
 | Want logs for a bug report | `bash Install-SteamOS.sh --test-log` or `--diagnose` (writes `diagnose-log.txt`) |
 
+## Known issues
+
+* **Black screen during the attract video.** The arcade's attract-mode video needs a video
+  codec that isn't included, so that part of the loop shows a black screen. This is expected
+  and harmless: press **A** on the controller (or **S** on the keyboard) to go to the menu.
+
 ## Settings
 
 Resolution, fullscreen/window and the full controller map are in **`gvr_settings.ini`** in
