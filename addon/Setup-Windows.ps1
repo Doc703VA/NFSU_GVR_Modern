@@ -29,7 +29,12 @@ $Disc2Id = "NFSUG1_1_027_2"
 function Say($m, $c = "Gray") { Write-Host $m -ForegroundColor $c }
 function Step($m) { Write-Host ""; Write-Host "==> $m" -ForegroundColor Cyan }
 function Fail($m) { throw $m }
-trap { Write-Host ""; Write-Host ("FAILED: " + $_.Exception.Message) -ForegroundColor Red; exit 1 }
+$lnk = $null; $lnkOld = $null
+trap {
+    Write-Host ""; Write-Host ("FAILED: " + $_.Exception.Message) -ForegroundColor Red
+    try { if ($lnkOld -and (Test-Path $lnkOld) -and -not (Test-Path $lnk)) { Move-Item $lnkOld $lnk -Force } } catch {}
+    exit 1
+}
 
 function Sha256File($p) {
     $s = [System.Security.Cryptography.SHA256]::Create(); $fs = [System.IO.File]::OpenRead($p)
@@ -150,13 +155,22 @@ if ($iso2 -and -not (Test-Path (Join-Path $d2 "data3.cab"))) {
 # ---- 5. the upstream installer -----------------------------------------------------------------
 Step "Running the NFSU GVR installer (it asks where to install the game)"
 $lnk = Join-Path ([Environment]::GetFolderPath("DesktopDirectory")) "NFS Underground GVR.lnk"
-$before = if (Test-Path $lnk) { (Get-Item $lnk).LastWriteTimeUtc } else { $null }
+# The installer always (re)writes this shortcut as its very last step, so a shortcut that appears
+# means the install finished. An existing one (earlier install) is set aside and put back if not.
+$lnkOld = Join-Path $env:TEMP "NFS Underground GVR.lnk.before-setup"
+if (Test-Path $lnkOld) { Remove-Item $lnkOld -Force }
+$noLnk = $args -contains "-NoShortcut"
+if (-not $noLnk -and (Test-Path $lnk)) { Move-Item $lnk $lnkOld -Force }
 $argv = @("-NoProfile", "-STA", "-ExecutionPolicy", "Bypass", "-File", (Join-Path $Pkg "Install-NFSU-GVR-Portable.ps1"),
           "-Disc1Path", $d1, "-Disc2Path", $d2) + $args
 $p = Start-Process -FilePath "powershell.exe" -ArgumentList ($argv | ForEach-Object { if ($_ -match '\s') { '"' + $_ + '"' } else { $_ } }) -Wait -PassThru -NoNewWindow
+$installed = ($p.ExitCode -eq 0) -and ($noLnk -or (Test-Path $lnk))
+if (Test-Path $lnkOld) {
+    if (Test-Path $lnk) { Remove-Item $lnkOld -Force }       # replaced by the new one
+    else { Move-Item $lnkOld $lnk -Force }                    # not installed: put the old shortcut back
+}
 if ($p.ExitCode -ne 0) { Fail "the installer reported a problem (see the messages above)." }
-$installed = (Test-Path $lnk) -and ((-not $before) -or ((Get-Item $lnk).LastWriteTimeUtc -ne $before))
-if (-not $installed -and -not ($args -contains "-NoShortcut")) {
+if (-not $installed) {
     Say "  The installer was cancelled or did not finish - nothing more to do." Yellow
     exit 0
 }
