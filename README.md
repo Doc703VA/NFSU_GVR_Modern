@@ -30,9 +30,7 @@ What the add-on adds:
    **Proton Experimental** installed in Steam (Library › Tools).
 
 The installer looks for the discs **in this folder and in your Downloads folder**, and
-recognises each one by its volume label, so the file names don't matter. If the discs
-aren't there yet, it opens the archive.org page in your browser. Download the two `.iso`
-files there, and setup carries on by itself once both downloads have finished.
+recognises each one by its volume label, so the file names don't matter.
 
 ## Windows 10 / 11
 
